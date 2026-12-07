@@ -75,3 +75,9 @@ def test_chunks_never_cross_pages_and_ids_are_unique():
     assert all("Second" not in c.text for c in chunks if c.page == 1)
     assert all("First" not in c.text for c in chunks if c.page == 2)
     assert len({c.chunk_id for c in chunks}) == len(chunks)
+def test_overlap_starts_at_a_word_boundary():
+    text = " ".join(f"word{i}" for i in range(300))
+    chunks = chunk_page(PageText(1, text), size=200, overlap=40)
+    assert len(chunks) > 2
+    for chunk in chunks[1:]:
+        assert text[chunk.start_char - 1] == " "

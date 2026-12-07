@@ -41,6 +41,15 @@ def _find_break(text: str, start: int, end: int) -> int:
     return end
 
 
+def _align_to_word(text: str, position: int, limit: int) -> int:
+    """Move a start position forward to just after the next space before `limit`,
+    so an overlap never begins in the middle of a word. If there is no space in
+    that range, return the original position."""
+    position = max(position, 0)
+    space = text.find(" ", position, limit)
+    return space + 1 if space != -1 else position
+
+
 def chunk_page(page: PageText, size: int = DEFAULT_CHUNK_SIZE,
                overlap: int = DEFAULT_OVERLAP) -> list[Chunk]:
     """Split one page into chunks. Overlap means the end of one chunk is repeated
@@ -64,7 +73,7 @@ def chunk_page(page: PageText, size: int = DEFAULT_CHUNK_SIZE,
             ))
         if cut >= len(text):
             break
-        next_start = cut - overlap
+        next_start = _align_to_word(text, cut - overlap, cut)
         start = next_start if next_start > start else cut
     return chunks
 
