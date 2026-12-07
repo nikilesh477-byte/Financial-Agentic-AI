@@ -1,10 +1,24 @@
-﻿.venv/
-venv/
+﻿# Python
+.venv/
 __pycache__/
-.pytest_cache/
-.env
 *.pyc
+.pytest_cache/
+
+# Secrets
+.env
+
+# Data and models (large files)
+data/raw/
+data/processed/
+*.pkl
+*.joblib
+*.faiss
+
+# Frontend
 node_modules/
 dist/
-build/
-*.log
+
+# Editors / OS
+.vscode/
+.DS_Store
+.ipynb_checkpoints/

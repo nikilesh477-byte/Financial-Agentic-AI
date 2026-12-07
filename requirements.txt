@@ -4,3 +4,8 @@ python-dotenv
 pydantic-settings
 pytest
 httpx
+
+# Phase 2: data analysis
+pandas
+numpy
+matplotlib
