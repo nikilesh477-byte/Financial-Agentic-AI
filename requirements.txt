@@ -14,5 +14,7 @@ matplotlib
 scikit-learn
 joblib
 
+
 # Phase 5: LLM and RAG
 google-genai
+pypdf
