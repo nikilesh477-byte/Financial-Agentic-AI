@@ -18,3 +18,4 @@ joblib
 # Phase 5: LLM and RAG
 google-genai
 pypdf
+sentence-transformers
