@@ -4,7 +4,7 @@ Flow:
   1. Retrieve the passages most similar to the question.
   2. Put them in a prompt and ask Gemini to answer from those passages alone.
   3. Check the citations: each cited page must have been retrieved, and every
-     figure in a claim must appear on the page the claim cites.
+     figure in a claim must appear as a whole number on the page the claim cites.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ Rules:
 1. Use only the numbered passages provided. Do not use outside knowledge.
 2. After each claim, cite the page where that specific figure or fact appears in the passage text, in the form [PDF page N]. Do not cite a page just because it was retrieved.
 3. Keep figures exactly as printed, including Indian digit grouping such as 2,52,753. Do not convert or round them.
-4. If passages give different figures for the same thing (for example, company versus group), report each one and say what it refers to.
+4. If passages give different figures for the same thing (for example, company versus group), report each one and say what it refers to. If the same figure is described under two names, state it once and name both.
 5. If the passages do not contain the answer, reply with exactly: {NOT_FOUND}
 """
 
@@ -67,12 +67,18 @@ def extract_cited_pages(text: str) -> list[int]:
     return sorted({int(p) for p in _CITATION.findall(text)})
 
 
+def appears_as_whole_number(figure: str, text: str) -> bool:
+    """True only if the figure stands alone, so 3,28,594 does not match inside 13,28,594."""
+    pattern = rf"(?<!\d)(?<!\d,){re.escape(figure)}(?!\d)(?!,\d)"
+    return re.search(pattern, text) is not None
+
+
 def find_unsupported_figures(answer: str, chunks: list[Chunk]) -> list[dict]:
     """Find figures that do not appear on the page the claim cites.
 
     The answer is split at each citation. Each figure in the text before a citation
-    must appear, with spaces removed, somewhere on the cited page. The check uses
-    every chunk of that page, not only the ones that were retrieved.
+    must appear on the cited page as a whole number. The check uses every chunk of
+    that page, not only the ones that were retrieved.
     """
     problems: list[dict] = []
     position = 0
@@ -83,8 +89,8 @@ def find_unsupported_figures(answer: str, chunks: list[Chunk]) -> list[dict]:
         figures = set(_FIGURE.findall(claim))
         if not pages or not figures:
             continue
-        page_text = re.sub(r"\s+", "", "".join(c.text for c in chunks if c.page in pages))
-        missing = sorted(f for f in figures if f not in page_text)
+        page_text = " ".join(c.text for c in chunks if c.page in pages)
+        missing = sorted(f for f in figures if not appears_as_whole_number(f, page_text))
         if missing:
             problems.append({"figures": missing, "cited_pages": pages})
     return problems

@@ -114,3 +114,15 @@ def test_figure_cited_to_the_wrong_page_is_flagged():
         k=1,
     )
     assert result.unsupported_figures == [{"figures": ["3,28,594"], "cited_pages": [40]}]
+
+
+def test_figure_inside_a_longer_number_does_not_count():
+    chunks = [Chunk("p40-c0", 40, "Group revenue was 13,28,594 crore.", 0)]
+    fake = FakeEmbedder()
+    store = VectorStore(chunks, fake.encode([c.text for c in chunks]))
+    result = answer_question(
+        "What was it?", store, fake,
+        lambda prompt, system: "The figure was 3,28,594 [PDF page 40].",
+        k=1,
+    )
+    assert result.unsupported_figures == [{"figures": ["3,28,594"], "cited_pages": [40]}]
