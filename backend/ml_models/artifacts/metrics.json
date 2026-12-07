@@ -1,0 +1,86 @@
+{
+  "data": {
+    "rows_after_cleaning": 283726,
+    "duplicates_removed": 1081,
+    "train_rows": 226980,
+    "test_rows": 56746,
+    "fraud_in_test": 95
+  },
+  "models": {
+    "logistic_regression": {
+      "threshold": 0.5,
+      "confusion_matrix": {
+        "tn": 55217,
+        "fp": 1434,
+        "fn": 12,
+        "tp": 83
+      },
+      "precision": 0.0547,
+      "recall": 0.8737,
+      "f1": 0.103,
+      "roc_auc": 0.9623,
+      "pr_auc": 0.681
+    },
+    "random_forest": {
+      "threshold": 0.5,
+      "confusion_matrix": {
+        "tn": 56640,
+        "fp": 11,
+        "fn": 24,
+        "tp": 71
+      },
+      "precision": 0.8659,
+      "recall": 0.7474,
+      "f1": 0.8023,
+      "roc_auc": 0.9622,
+      "pr_auc": 0.7963
+    },
+    "isolation_forest": {
+      "roc_auc": 0.9427,
+      "pr_auc": 0.2252,
+      "note": "Trained without labels. It ranks unusual transactions; it does not predict fraud directly."
+    }
+  },
+  "top_features": [
+    {
+      "feature": "V14",
+      "importance": 0.2149
+    },
+    {
+      "feature": "V10",
+      "importance": 0.1223
+    },
+    {
+      "feature": "V17",
+      "importance": 0.1118
+    },
+    {
+      "feature": "V4",
+      "importance": 0.0929
+    },
+    {
+      "feature": "V12",
+      "importance": 0.0795
+    },
+    {
+      "feature": "V11",
+      "importance": 0.0731
+    },
+    {
+      "feature": "V3",
+      "importance": 0.0677
+    },
+    {
+      "feature": "V16",
+      "importance": 0.0455
+    },
+    {
+      "feature": "V7",
+      "importance": 0.0249
+    },
+    {
+      "feature": "V2",
+      "importance": 0.0235
+    }
+  ]
+}
