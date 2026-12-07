@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
 
+    # LLM provider (Google Gemini). The key lives only in .env, which Git ignores.
+    llm_api_key: str = ""
+    llm_model: str = "gemini-3.5-flash"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
