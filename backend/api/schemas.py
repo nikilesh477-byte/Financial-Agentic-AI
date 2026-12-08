@@ -124,3 +124,42 @@ class UploadResponse(BaseModel):
     level_counts: dict[str, int]
     review_list: list[ReviewItem]
     note: str
+
+
+class QuestionRequest(BaseModel):
+    question: str = Field(
+        min_length=3,
+        max_length=500,
+        examples=["How many employees does the company have?"],
+    )
+
+
+class RetrieveRequest(QuestionRequest):
+    k: int = Field(default=5, ge=1, le=10, description="How many passages to return")
+
+
+class PassageOut(BaseModel):
+    chunk_id: str
+    page: int
+    score: float
+    text: str
+
+
+class RetrieveResponse(BaseModel):
+    question: str
+    passages: list[PassageOut]
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    tools_used: list[str]
+
+
+class ReportInfo(BaseModel):
+    filename: str | None = None
+    title: str | None = None
+    page_count: int | None = None
+    pages_with_text: int | None = None
+    chunk_count: int | None = None
+    indexed_at: str | None = None
+    note: str | None = None

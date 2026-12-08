@@ -18,8 +18,7 @@ from backend.financial_analysis.ratios import compute_ratios
 from backend.ml_models.model_config import MODEL_PATH
 from backend.ml_models.predict import load_bundle, predict_transactions
 from backend.rag.answer import answer_question
-from backend.rag.embeddings import SentenceTransformerEmbedder
-from backend.rag.ingest import get_index
+from backend.services import report_service
 from backend.services.llm_client import generate_text
 
 
@@ -100,16 +99,14 @@ def fraud_risk_check(transaction_row: int) -> str:
     return "\n".join(lines)
 
 
-@lru_cache(maxsize=1)
 def _report_index():
-    """Load the annual report index once. The first call builds it if it isn't saved yet."""
-    embedder = SentenceTransformerEmbedder()
-    return embedder, get_index(embedder)
-
+    """The shared embedder and the active report's index (see report_service)."""
+    embedder = report_service.get_embedder()
+    return embedder, report_service.active_index()
 
 @tool
 def annual_report_search(question: str) -> str:
-    """Answer a question about the loaded annual report (Infosys Integrated Annual Report 2025-26).
+    """Answer a question about the annual report currently loaded in the system..
 
     Use for facts the report states, such as employee numbers, customers, business
     segments, policies, governance, or financial disclosures. Input: the question in
