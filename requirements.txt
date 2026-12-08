@@ -24,6 +24,7 @@ sentence-transformers
 faiss-cpu
 chromadb
 qdrant-client
+psutil
 
 # Phase 9: agent
 langgraph

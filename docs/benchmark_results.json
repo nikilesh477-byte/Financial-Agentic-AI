@@ -1,0 +1,46 @@
+[
+  {
+    "name": "numpy (exact)",
+    "build_seconds": 0.0,
+    "memory_mb": 0.0,
+    "median_latency_ms": 0.228,
+    "recall_at_1": 0.4491,
+    "recall_at_5": 0.6389,
+    "precision_at_5": 0.1889,
+    "mrr": 0.706,
+    "agreement_with_exact": 1.0
+  },
+  {
+    "name": "FAISS (exact)",
+    "build_seconds": 0.002,
+    "memory_mb": 2.5,
+    "median_latency_ms": 0.112,
+    "recall_at_1": 0.4491,
+    "recall_at_5": 0.6389,
+    "precision_at_5": 0.1889,
+    "mrr": 0.706,
+    "agreement_with_exact": 1.0
+  },
+  {
+    "name": "ChromaDB (approximate)",
+    "build_seconds": 0.466,
+    "memory_mb": 33.9,
+    "median_latency_ms": 1.083,
+    "recall_at_1": 0.4491,
+    "recall_at_5": 0.6389,
+    "precision_at_5": 0.1889,
+    "mrr": 0.706,
+    "agreement_with_exact": 1.0
+  },
+  {
+    "name": "Qdrant (approximate)",
+    "build_seconds": 0.25,
+    "memory_mb": 24.1,
+    "median_latency_ms": 7.747,
+    "recall_at_1": 0.4491,
+    "recall_at_5": 0.6389,
+    "precision_at_5": 0.1889,
+    "mrr": 0.706,
+    "agreement_with_exact": 1.0
+  }
+]
