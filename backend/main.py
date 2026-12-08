@@ -1,10 +1,13 @@
 """FastAPI application entry point."""
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from backend.api.routes import router as api_router
 from backend.config import settings
+from backend.financial_analysis.errors import FinancialAnalysisError
 
 logging.basicConfig(
     level=settings.log_level,
@@ -26,6 +29,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(api_router)
+
+
+@app.exception_handler(FinancialAnalysisError)
+async def financial_error_handler(request: Request, exc: FinancialAnalysisError) -> JSONResponse:
+    """Input the financial calculations cannot use gets a 422 response with the reason."""
+    logger.warning("Rejected request to %s: %s", request.url.path, exc)
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 @app.get("/")
