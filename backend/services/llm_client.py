@@ -20,8 +20,10 @@ logger = logging.getLogger(__name__)
 # The SDK expects timeouts in milliseconds. 90 seconds is generous for a short answer.
 REQUEST_TIMEOUT_MS = 90 * 1000
 
-# Status codes that mean "try again later": timeout, rate limit, or server busy.
-RETRYABLE_CODES = {408, 429, 500, 502, 503, 504}
+# Status codes that mean "try again in a moment": timeout, or the server is busy.
+# 429 is left out on purpose. A free-tier daily limit doesn't clear in seconds,
+# so retrying only spends more of the quota.
+RETRYABLE_CODES = {408, 500, 502, 503, 504}
 MAX_ATTEMPTS = 4
 BASE_WAIT_SECONDS = 5  # waits grow 5, 10, then 20 seconds
 

@@ -71,3 +71,15 @@ def test_dropped_connection_is_retried():
 
     assert llm_client.call_with_retry(dropped_then_ok, sleep=lambda s: None) == "ok"
     assert calls["n"] == 2
+
+
+def test_daily_quota_error_is_not_retried():
+    calls = {"n": 0}
+
+    def over_quota():
+        calls["n"] += 1
+        raise FakeAPIError(429)
+
+    with pytest.raises(FakeAPIError):
+        llm_client.call_with_retry(over_quota, sleep=lambda s: None)
+    assert calls["n"] == 1

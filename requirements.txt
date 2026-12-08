@@ -19,3 +19,8 @@ joblib
 google-genai
 pypdf
 sentence-transformers
+
+# Phase 9: agent
+langgraph
+langchain-core
+langchain-google-genai
