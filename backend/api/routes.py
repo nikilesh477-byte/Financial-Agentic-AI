@@ -1,24 +1,31 @@
-"""Endpoints for ratio analysis, model results, and vector benchmark results.
+"""Endpoints for ratio analysis, the fraud model, uploads, and the vector benchmark.
 
-Part 1 of Phase 10. None of these endpoints calls Gemini or loads the embedding model.
+Part 2 of Phase 10. None of these endpoints calls Gemini. The Gemini-based
+endpoints (/retrieve and /chat) arrive in part 3.
 """
 from __future__ import annotations
 
 import json
 import logging
+from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
 
 from backend.api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     BenchmarkRow,
     DashboardResponse,
+    PredictResponse,
+    TransactionIn,
+    UploadResponse,
 )
 from backend.financial_analysis.data_loader import PROJECT_ROOT
 from backend.financial_analysis.ratios import compute_ratios
-from backend.ml_models.model_config import METRICS_PATH
+from backend.ml_models.model_config import METRICS_PATH, MODEL_PATH
+from backend.ml_models.predict import load_bundle, predict_transactions
+from backend.services import upload_analysis
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -34,6 +41,21 @@ def _read_json(path: Path, what: str) -> dict | list:
             detail=f"{what} not found at {path.name}. Run the matching script first.",
         )
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
+def _load_model_bundle() -> dict:
+    """Load the fraud model once, then keep it in memory until the server restarts."""
+    return load_bundle(MODEL_PATH)
+
+
+def _model_or_503() -> dict:
+    try:
+        return _load_model_bundle()
+    except FileNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
 
 @router.post("/analyze", response_model=AnalyzeResponse)
@@ -67,3 +89,29 @@ def graph() -> None:
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail="The knowledge graph is not built yet. It arrives in Phase 7.",
     )
+
+
+@router.post("/predict", response_model=PredictResponse)
+def predict(request: TransactionIn) -> PredictResponse:
+    """Score one transaction with the saved fraud model."""
+    bundle = _model_or_503()
+    result = predict_transactions([request.transaction], bundle=bundle)[0]
+    return PredictResponse(**result)
+
+
+@router.post("/upload", response_model=UploadResponse)
+def upload(
+    file: UploadFile = File(..., description="CSV with Time, Amount, and V1 to V28"),
+) -> dict:
+    """Score every transaction in a CSV and return a summary plus the highest-risk rows."""
+    data = file.file.read(upload_analysis.MAX_UPLOAD_BYTES + 1)
+    if len(data) > upload_analysis.MAX_UPLOAD_BYTES:
+        limit_mb = upload_analysis.MAX_UPLOAD_BYTES // (1024 * 1024)
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"The file is larger than {limit_mb} MB. Split it into smaller files.",
+        )
+    df = upload_analysis.read_transactions_csv(data)
+    bundle = _model_or_503()
+    logger.info("Scoring %d uploaded transactions", len(df))
+    return upload_analysis.analyse_transactions(df, bundle)

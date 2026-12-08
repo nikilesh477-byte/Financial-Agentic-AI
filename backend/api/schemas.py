@@ -9,6 +9,14 @@ import math
 
 from pydantic import BaseModel, Field, field_validator
 
+from backend.ml_models.features import RAW_REQUIRED
+
+
+def _example_transaction() -> dict[str, float]:
+    example = {"Time": 86400.0, "Amount": 149.62, **{f"V{i}": 0.0 for i in range(1, 29)}}
+    example.update({"V14": -4.0, "V17": -3.0})  # unusual values the model relies on most
+    return example
+
 
 class AnalyzeRequest(BaseModel):
     figures: dict[str, float | None] = Field(
@@ -61,3 +69,58 @@ class BenchmarkRow(BaseModel):
     precision_at_5: float
     mrr: float
     agreement_with_exact: float
+
+
+class TransactionIn(BaseModel):
+    transaction: dict[str, float] = Field(
+        description="One transaction: Time, Amount, and V1 to V28.",
+        examples=[_example_transaction()],
+    )
+
+    @field_validator("transaction")
+    @classmethod
+    def check_transaction(cls, value: dict[str, float]) -> dict[str, float]:
+        missing = [c for c in RAW_REQUIRED if c not in value]
+        if missing:
+            raise ValueError(
+                f"Missing field(s): {missing}. A transaction needs Time, Amount, and V1 to V28."
+            )
+        if value["Amount"] < 0:
+            raise ValueError("Amount cannot be negative.")
+        for name, number in value.items():
+            if not math.isfinite(number):
+                raise ValueError(f"'{name}' must be a finite number.")
+        return value
+
+
+class FeatureExplanation(BaseModel):
+    feature: str
+    value: float
+    typical_legitimate_value: float
+    z_score: float
+    model_importance: float
+    unusualness: float
+
+
+class PredictResponse(BaseModel):
+    risk_score: float
+    risk_level: str
+    message: str
+    explanation: list[FeatureExplanation]
+
+
+class ReviewItem(BaseModel):
+    row_number: int
+    risk_score: float
+    risk_level: str
+    message: str
+    explanation: list[FeatureExplanation]
+
+
+class UploadResponse(BaseModel):
+    transaction_count: int
+    amount_summary: dict[str, float]
+    high_value: dict[str, float]
+    level_counts: dict[str, int]
+    review_list: list[ReviewItem]
+    note: str
