@@ -13,6 +13,10 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
 
 from backend.agent.graph import run_agent
+from backend.agents.fraud_risk_agent import fraud_risk_agent
+from backend.agents.account_risk_agent import account_risk_agent
+from backend.agents.network_risk_agent import network_risk_agent
+from backend.agents.fraud_orchestrator import run_fraud_analysis
 from backend.api.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -29,6 +33,7 @@ from backend.api.schemas import (
     UploadResponse,
 )
 from backend.config import settings
+from backend.graph.neo4j_client import get_driver
 from backend.financial_analysis.data_loader import PROJECT_ROOT
 from backend.financial_analysis.ratios import compute_ratios
 from backend.ml_models.model_config import METRICS_PATH, MODEL_PATH
@@ -101,13 +106,142 @@ def vector_benchmark() -> list[dict]:
     return _read_json(BENCHMARK_PATH, "Benchmark results")
 
 
-@router.get("/graph", status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
-def graph() -> None:
-    """Placeholder. The financial knowledge graph (Neo4j) is built in Phase 7."""
-    raise HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="The knowledge graph is not built yet. It arrives in Phase 7.",
-    )
+@router.get("/graph")
+def graph(limit: int = 100) -> dict:
+    """Return a bounded Neo4j graph for visualization."""
+
+    if not 1 <= limit <= 500:
+        raise HTTPException(
+            status_code=400,
+            detail="Limit must be between 1 and 500."
+        )
+
+    try:
+        nodes = {}
+
+        edges = []
+
+        with get_driver() as driver:
+
+            driver.verify_connectivity()
+
+            with driver.session() as session:
+
+                                records = session.run(
+                    """
+                    MATCH (a:Account)-[s:SENT]->(t:Transaction)
+                          -[r:RECEIVED]->(b:Account)
+
+                    WITH a, s, t, r, b
+                    LIMIT $limit
+
+                    OPTIONAL MATCH (t)-[extra]->(dimension)
+                    WHERE type(extra) <> 'RECEIVED'
+
+                    RETURN
+                        elementId(a) AS sender_id,
+                        labels(a) AS sender_labels,
+                        properties(a) AS sender_properties,
+
+                        elementId(t) AS transaction_id,
+                        labels(t) AS transaction_labels,
+                        properties(t) AS transaction_properties,
+
+                        elementId(b) AS receiver_id,
+                        labels(b) AS receiver_labels,
+                        properties(b) AS receiver_properties,
+
+                        collect(DISTINCT {
+                            id: elementId(extra),
+                            source: elementId(t),
+                            target: elementId(dimension),
+                            type: type(extra),
+                            properties: properties(extra),
+                            target_labels: labels(dimension),
+                            target_properties: properties(dimension)
+                        }) AS extra_edges
+                    """,
+                    limit=limit
+                )
+
+                for record in records:
+
+                    for node_id, labels, properties in [
+                        (
+                            record["sender_id"],
+                            record["sender_labels"],
+                            record["sender_properties"]
+                        ),
+                        (
+                            record["transaction_id"],
+                            record["transaction_labels"],
+                            record["transaction_properties"]
+                        ),
+                        (
+                            record["receiver_id"],
+                            record["receiver_labels"],
+                            record["receiver_properties"]
+                        )
+                    ]:
+
+                        nodes[node_id] = {
+                            "id": node_id,
+                            "labels": labels,
+                            "properties": properties
+                        }
+
+                    for edge_type, source, target in [
+                        (
+                            "SENT",
+                            record["sender_id"],
+                            record["transaction_id"]
+                        ),
+                        (
+                            "RECEIVED",
+                            record["transaction_id"],
+                            record["receiver_id"]
+                        )
+                    ]:
+
+                        edges.append({
+                            "source": source,
+                            "target": target,
+                            "type": edge_type
+                        })
+
+                    for edge in record["extra_edges"]:
+
+                        if edge["id"] is None:
+                            continue
+
+                        target_id = edge["target"]
+
+                        nodes[target_id] = {
+                            "id": target_id,
+                            "labels": edge["target_labels"],
+                            "properties": edge["target_properties"]
+                        }
+
+                        edges.append({
+                            "source": edge["source"],
+                            "target": target_id,
+                            "type": edge["type"]
+                        })
+
+        return {
+            "node_count": len(nodes),
+            "relationship_count": len(edges),
+            "nodes": list(nodes.values()),
+            "relationships": edges
+        }
+
+    except Exception as exc:
+        logger.exception("Neo4j graph retrieval failed")
+
+        raise HTTPException(
+            status_code=503,
+            detail="Graph retrieval is currently unavailable."
+        ) from exc
 
 
 @router.post("/predict", response_model=PredictResponse)
@@ -209,4 +343,95 @@ def chat(request: QuestionRequest) -> ChatResponse:
         ) from exc
     return ChatResponse(**result)
 
+# ==========================================================
+# FRAUD RISK ANALYSIS API ENDPOINTS
+# ==========================================================
 
+@router.get("/fraud/transaction/{transaction_id}")
+def transaction_fraud_analysis(transaction_id: str) -> dict:
+    """Analyse an individual PaySim transaction."""
+    try:
+        result = fraud_risk_agent(transaction_id)
+
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Transaction fraud analysis failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Transaction fraud analysis is currently unavailable."
+        ) from exc
+
+
+@router.get("/fraud/account/{account_id}")
+def account_fraud_analysis(
+    account_id: str,
+    as_of_step: int
+) -> dict:
+    """Analyse historical risk associated with an account."""
+    try:
+        result = account_risk_agent(account_id, as_of_step)
+
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Account fraud analysis failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Account fraud analysis is currently unavailable."
+        ) from exc
+
+
+@router.get("/fraud/network/{account_id}")
+def network_fraud_analysis(
+    account_id: str,
+    as_of_step: int
+) -> dict:
+    """Analyse historical transaction network risk."""
+    try:
+        result = network_risk_agent(account_id, as_of_step)
+
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Network fraud analysis failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Network fraud analysis is currently unavailable."
+        ) from exc
+
+
+@router.get("/fraud/orchestrate/{transaction_id}")
+def consolidated_fraud_analysis(transaction_id: str) -> dict:
+    """Run the complete multi-agent fraud analysis."""
+    try:
+        result = run_fraud_analysis(transaction_id)
+
+        if "error" in result:
+            raise HTTPException(status_code=404, detail=result["error"])
+
+        return result
+
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Consolidated fraud analysis failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Consolidated fraud analysis is currently unavailable."
+        ) from exc
