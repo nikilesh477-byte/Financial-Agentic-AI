@@ -20,6 +20,11 @@ google-genai
 pypdf
 sentence-transformers
 
+# Phase 6: vector database comparison
+faiss-cpu
+chromadb
+qdrant-client
+
 # Phase 9: agent
 langgraph
 langchain-core
